@@ -1,0 +1,37 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# CPython cache
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# Environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Generated models and artifacts (keep .gitkeep)
+models/*
+!models/.gitkeep
+
+# Generated evaluation reports and plots (keep .gitkeep)
+results/*
+!results/.gitkeep
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
