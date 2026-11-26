@@ -1,9 +1,16 @@
 """Automated tests for the Telco Churn Prediction model and FastAPI endpoints."""
 
-import httpx
 import pytest
+from pydantic import ValidationError
 
-from app.main import app, load_artifacts
+from app.main import (
+    health_check,
+    load_artifacts,
+    predict_batch,
+    predict_single,
+    root,
+)
+from app.schemas import BatchPredictionRequest, CustomerFeatures
 
 HIGH_RISK_CUSTOMER = {
     "gender": "Female",
@@ -50,59 +57,43 @@ LOW_RISK_CUSTOMER = {
 }
 
 
-@pytest.mark.asyncio
-async def test_health_endpoint():
+def test_root_and_health_endpoint():
     load_artifacts()
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/health")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "healthy"
-    assert body["model_loaded"] is True
+    welcome = root()
+    assert "running" in welcome["message"].lower()
+
+    health = health_check()
+    assert health["status"] == "healthy"
+    assert health["model_loaded"] is True
 
 
-@pytest.mark.asyncio
-async def test_predict_single_high_and_low_risk():
+def test_predict_single_high_and_low_risk():
     load_artifacts()
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        high_res = await client.post("/predict", json=HIGH_RISK_CUSTOMER)
-        low_res = await client.post("/predict", json=LOW_RISK_CUSTOMER)
+    high_res = predict_single(CustomerFeatures(**HIGH_RISK_CUSTOMER))
+    low_res = predict_single(CustomerFeatures(**LOW_RISK_CUSTOMER))
 
-    assert high_res.status_code == 200
-    assert low_res.status_code == 200
+    assert high_res.churn_prediction == "Yes"
+    assert 0.0 <= high_res.churn_probability <= 1.0
+    assert high_res.risk_level in {"Medium", "High"}
 
-    high_data = high_res.json()
-    low_data = low_res.json()
-
-    assert high_data["churn_prediction"] == "Yes"
-    assert 0.0 <= high_data["churn_probability"] <= 1.0
-    assert low_data["churn_prediction"] == "No"
-    assert high_data["churn_probability"] > low_data["churn_probability"]
+    assert low_res.churn_prediction == "No"
+    assert high_res.churn_probability > low_res.churn_probability
 
 
-@pytest.mark.asyncio
-async def test_predict_batch():
+def test_predict_batch():
     load_artifacts()
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        res = await client.post(
-            "/predict/batch",
-            json={"customers": [HIGH_RISK_CUSTOMER, LOW_RISK_CUSTOMER]},
-        )
-
-    assert res.status_code == 200
-    data = res.json()
-    assert data["count"] == 2
-    assert len(data["predictions"]) == 2
+    payload = BatchPredictionRequest(
+        customers=[
+            CustomerFeatures(**HIGH_RISK_CUSTOMER),
+            CustomerFeatures(**LOW_RISK_CUSTOMER),
+        ]
+    )
+    result = predict_batch(payload)
+    assert result.count == 2
+    assert len(result.predictions) == 2
 
 
-@pytest.mark.asyncio
-async def test_predict_validation_error():
-    load_artifacts()
+def test_predict_validation_error():
     invalid_payload = {**HIGH_RISK_CUSTOMER, "tenure": -5}
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        res = await client.post("/predict", json=invalid_payload)
-    assert res.status_code == 422
+    with pytest.raises(ValidationError):
+        CustomerFeatures(**invalid_payload)

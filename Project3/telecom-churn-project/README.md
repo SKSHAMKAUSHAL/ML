@@ -72,8 +72,15 @@ uvicorn app.main:app --reload
 
 ### 3. Run Automated API Tests
 ```bash
+pip install -r requirements-dev.txt
 python -m pytest -v
 ```
+
+### 4. Deploy on Render
+Use the included `render.yaml` (or configure a Render Web Service manually):
+- **Build Command:** `pip install -r requirements.txt && python src/train.py`
+- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path:** `/health`
 
 ## How to Run the Notebook
 Launch Jupyter and execute `notebooks/week3_telco_churn.ipynb` from top to bottom:

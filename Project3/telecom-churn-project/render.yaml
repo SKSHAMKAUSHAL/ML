@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: telecom-churn-api
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python src/train.py
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
