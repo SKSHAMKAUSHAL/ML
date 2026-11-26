@@ -90,7 +90,7 @@ def predict_records(records: list[CustomerFeatures]) -> list[PredictionResponse]
     ]
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def root() -> dict[str, str]:
     """Basic service welcome endpoint."""
     return {
